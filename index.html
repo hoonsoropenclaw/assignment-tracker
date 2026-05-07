@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作業繳交管理系統</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <h1>📚 作業繳交管理系統</h1>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="exportData()">📤 匯出資料</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📥 匯入資料</button>
+                <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+            </div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="dashboard">📊 儀表板</button>
+            <button class="tab-btn" data-tab="assignments">📝 作業管理</button>
+            <button class="tab-btn" data-tab="submissions">📋 繳交狀態</button>
+            <button class="tab-btn" data-tab="grades">📈 成績登記</button>
+            <button class="tab-btn" data-tab="reports">📉 統計報表</button>
+        </nav>
+
+        <!-- Dashboard Tab -->
+        <section id="dashboard" class="tab-content active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📚</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="totalAssignments">0</span>
+                        <span class="stat-label">總作業數</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="submittedCount">0</span>
+                        <span class="stat-label">已繳交</span>
+                    </div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon">⏰</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="pendingCount">0</span>
+                        <span class="stat-label">待繳交</span>
+                    </div>
+                </div>
+                <div class="stat-card danger">
+                    <div class="stat-icon">🚨</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="overdueCount">0</span>
+                        <span class="stat-label">遲交</span>
+                    </div>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="avgGrade">-</span>
+                        <span class="stat-label">平均成績</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <span class="stat-value" id="totalStudents">0</span>
+                        <span class="stat-label">學生人數</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upcoming Deadlines -->
+            <div class="card">
+                <h3>⚡ 即將截止的作業</h3>
+                <div id="upcomingDeadlines" class="deadline-list"></div>
+            </div>
+
+            <!-- Recent Submissions -->
+            <div class="card">
+                <h3>🕐 近期繳交記錄</h3>
+                <div id="recentSubmissions" class="submission-list"></div>
+            </div>
+        </section>
+
+        <!-- Assignments Tab -->
+        <section id="assignments" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>📝 作業列表</h3>
+                    <button class="btn btn-primary" onclick="openAssignmentModal()">+ 新增作業</button>
+                </div>
+                <div class="filter-bar">
+                    <select id="filterSubject" onchange="filterAssignments()">
+                        <option value="">所有科目</option>
+                    </select>
+                    <select id="filterStatus" onchange="filterAssignments()">
+                        <option value="">所有狀態</option>
+                        <option value="pending">待繳交</option>
+                        <option value="submitted">已繳交</option>
+                        <option value="overdue">遲交</option>
+                    </select>
+                    <input type="text" id="searchAssignment" placeholder="搜尋作業..." oninput="filterAssignments()">
+                </div>
+                <div id="assignmentsList" class="item-list"></div>
+            </div>
+        </section>
+
+        <!-- Submissions Tab -->
+        <section id="submissions" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>📋 繳交狀態</h3>
+                    <div class="header-actions">
+                        <select id="submissionAssignmentFilter" onchange="loadSubmissions()">
+                            <option value="">選擇作業...</option>
+                        </select>
+                        <button class="btn btn-secondary" onclick="markAllSubmitted()">全部標記已繳</button>
+                    </div>
+                </div>
+                <div id="submissionsList" class="item-list"></div>
+            </div>
+        </section>
+
+        <!-- Grades Tab -->
+        <section id="grades" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>📈 成績登記</h3>
+                    <div class="header-actions">
+                        <select id="gradeAssignmentFilter" onchange="loadGrades()">
+                            <option value="">選擇作業...</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="gradesList" class="item-list"></div>
+                <div class="grade-summary" id="gradeSummary"></div>
+            </div>
+        </section>
+
+        <!-- Reports Tab -->
+        <section id="reports" class="tab-content">
+            <div class="reports-grid">
+                <div class="card">
+                    <h3>📊 繳交率統計</h3>
+                    <canvas id="submissionRateChart"></canvas>
+                    <div id="submissionRateStats" class="stats-inline"></div>
+                </div>
+                <div class="card">
+                    <h3>📈 成績分布</h3>
+                    <canvas id="gradeDistributionChart"></canvas>
+                    <div id="gradeDistributionStats" class="stats-inline"></div>
+                </div>
+                <div class="card">
+                    <h3>📉 科目作業量</h3>
+                    <canvas id="subjectWorkloadChart"></canvas>
+                </div>
+                <div class="card">
+                    <h3>👥 學生表現總覽</h3>
+                    <div id="studentOverview" class="stats-inline"></div>
+                </div>
+            </div>
+            <div class="card full-width">
+                <h3>📋 詳細報表</h3>
+                <div id="detailedReport" class="table-container"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Assignment Modal -->
+    <div id="assignmentModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="assignmentModalTitle">新增作業</h3>
+                <button class="close-btn" onclick="closeAssignmentModal()">&times;</button>
+            </div>
+            <form id="assignmentForm" onsubmit="saveAssignment(event)">
+                <input type="hidden" id="assignmentId">
+                <div class="form-group">
+                    <label for="assignmentTitle">作業標題 *</label>
+                    <input type="text" id="assignmentTitle" required>
+                </div>
+                <div class="form-group">
+                    <label for="assignmentSubject">科目 *</label>
+                    <select id="assignmentSubject" required>
+                        <option value="">選擇科目</option>
+                        <option value="國文">國文</option>
+                        <option value="英文">英文</option>
+                        <option value="數學">數學</option>
+                        <option value="自然">自然</option>
+                        <option value="社會">社會</option>
+                        <option value="美術">美術</option>
+                        <option value="音樂">音樂</option>
+                        <option value="體育">體育</option>
+                        <option value="資訊科技">資訊科技</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="assignmentDescription">作業說明</label>
+                    <textarea id="assignmentDescription" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="assignmentDueDate">截止日期 *</label>
+                    <input type="datetime-local" id="assignmentDueDate" required>
+                </div>
+                <div class="form-group">
+                    <label>指定學生</label>
+                    <div id="studentSelector" class="checkbox-group"></div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeAssignmentModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Submission Modal -->
+    <div id="submissionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📤 登記繳交</h3>
+                <button class="close-btn" onclick="closeSubmissionModal()">&times;</button>
+            </div>
+            <form id="submissionForm" onsubmit="saveSubmission(event)">
+                <input type="hidden" id="submissionId">
+                <div class="form-group">
+                    <label for="submissionAssignment">作業 *</label>
+                    <select id="submissionAssignment" required>
+                        <option value="">選擇作業</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="submissionStudent">學生 *</label>
+                    <select id="submissionStudent" required>
+                        <option value="">選擇學生</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="submissionDate">繳交日期 *</label>
+                    <input type="datetime-local" id="submissionDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="submissionNote">備註</label>
+                    <textarea id="submissionNote" rows="2"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeSubmissionModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Grade Modal -->
+    <div id="gradeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📊 登記成績</h3>
+                <button class="close-btn" onclick="closeGradeModal()">&times;</button>
+            </div>
+            <form id="gradeForm" onsubmit="saveGrade(event)">
+                <input type="hidden" id="gradeId">
+                <div class="form-group">
+                    <label for="gradeAssignment">作業 *</label>
+                    <select id="gradeAssignment" required>
+                        <option value="">選擇作業</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="gradeStudent">學生 *</label>
+                    <select id="gradeStudent" required>
+                        <option value="">選擇學生</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="gradeScore">分數 (0-100)</label>
+                    <input type="number" id="gradeScore" min="0" max="100" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label for="gradeLevel">等級</label>
+                    <select id="gradeLevel">
+                        <option value="">未評分</option>
+                        <option value="A">A (90-100)</option>
+                        <option value="B">B (80-89)</option>
+                        <option value="C">C (70-79)</option>
+                        <option value="D">D (60-69)</option>
+                        <option value="E">E (0-59)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="gradeComment">評語</label>
+                    <textarea id="gradeComment" rows="2"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeGradeModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Student Modal -->
+    <div id="studentModal" class="modal">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h3>👥 學生管理</h3>
+                <button class="close-btn" onclick="closeStudentModal()">&times;</button>
+            </div>
+            <div class="card-header">
+                <button class="btn btn-primary btn-small" onclick="openAddStudentForm()">+ 新增學生</button>
+            </div>
+            <div id="studentForm" class="inline-form" style="display:none;">
+                <input type="text" id="newStudentName" placeholder="學生姓名">
+                <input type="text" id="newStudentNumber" placeholder="學號">
+                <button class="btn btn-primary btn-small" onclick="addStudent()">新增</button>
+            </div>
+            <div id="studentsList" class="item-list compact"></div>
+        </div>
+    </div>
+
+    <!-- Quick Actions Float Button -->
+    <div class="fab-container">
+        <button class="fab" onclick="toggleFabMenu()">⚡</button>
+        <div class="fab-menu" id="fabMenu">
+            <button class="fab-item" onclick="openSubmissionModal()">📤 登記繳交</button>
+            <button class="fab-item" onclick="openGradeModal()">📊 登記成績</button>
+            <button class="fab-item" onclick="openStudentModal()">👥 學生管理</button>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
